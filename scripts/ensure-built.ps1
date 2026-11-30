@@ -5,8 +5,16 @@ $root = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $root 'target'
 $stamp = Join-Path $target 'build.stamp'
 
-$newest = Get-ChildItem (Join-Path $root 'src\main\java') -Recurse -Filter *.java |
-    Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 -ExpandProperty LastWriteTimeUtc
+$javaRoot = Join-Path $root 'src\main\java'
+$all = Get-ChildItem $javaRoot -Recurse -Filter *.java
+$kitFiles = $all | Where-Object { $_.FullName.Substring($javaRoot.Length + 1) -match '^(com\\iscrulekit|sailpoint|org\\apache\\log4j)\\' }
+# files that are not part of the kit (e.g. a rule copied here): ignored by the build, but say so
+$stray = $all | Where-Object { $kitFiles -notcontains $_ }
+foreach ($f in $stray) {
+    [Console]::Error.WriteLine("Note: src\main\java\$($f.FullName.Substring($javaRoot.Length + 1)) is not part of the kit and is ignored. " +
+        "src\main\java is the kit's own code; put rules in imports\, paste-here\ or rules\ instead.")
+}
+$newest = $kitFiles | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 -ExpandProperty LastWriteTimeUtc
 $pom = (Get-Item (Join-Path $root 'pom.xml')).LastWriteTimeUtc
 if ($pom -gt $newest) { $newest = $pom }
 $built = (Test-Path (Join-Path $target 'isc-rule-kit.jar')) -or (Test-Path (Join-Path $target 'classpath.txt'))

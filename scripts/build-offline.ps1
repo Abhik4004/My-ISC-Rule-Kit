@@ -27,7 +27,11 @@ $cp = $jars -join ';'
 $out = Join-Path $root 'target\classes'
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
-$sources = Get-ChildItem (Join-Path $root 'src\main\java') -Recurse -Filter *.java | ForEach-Object { $_.FullName }
+# only the kit's own packages (a rule file dropped into src\main\java by mistake must not break the build)
+$javaRoot = Join-Path $root 'src\main\java'
+$sources = foreach ($pkg in 'com\iscrulekit', 'sailpoint', 'org\apache\log4j') {
+    Get-ChildItem (Join-Path $javaRoot $pkg) -Recurse -Filter *.java -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+}
 
 & javac --release 17 -encoding UTF-8 -Xlint:all -cp $cp -d $out $sources
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
